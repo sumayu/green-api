@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GREEN-API - Тестовое задание</title>
+  <style>
+    body{margin:0;font-family:Arial,sans-serif;background:#0f172a;color:#e5e7eb}
+    .wrap{max-width:1000px;margin:24px auto;padding:16px}
+    h1{margin:0 0 12px;color:#22c55e}
+    .card{background:#020617;border-radius:10px;padding:14px;margin-bottom:12px}
+    label{font-size:13px;color:#a7f3d0}
+    input,textarea,select{width:100%;background:#020617;border:1px solid #22c55e;border-radius:6px;padding:8px;color:#e5e7eb}
+    textarea{min-height:200px;font-family:monospace}
+    .row{display:flex;gap:8px}
+    .col{flex:1}
+    .buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    button{background:#22c55e;border:none;color:#020617;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:bold}
+    button.secondary{background:transparent;color:#a7f3d0;border:1px solid #22c55e}
+    img{max-width:100%;border:1px solid #22c55e;border-radius:6px;margin-top:8px}
+    footer{font-size:12px;color:#6b7280;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>GREEN-API  Tech Support L2</h1>
+
+    <div class="card">
+      <div class="row">
+        <div class="col">
+          <label>apiUrl</label>
+          <input id="apiUrl" value="https://api.green-api.com" />
+        </div>
+        <div class="col">
+          <label>mediaUrl</label>
+          <input id="mediaUrl" placeholder="https://media.green-api.com" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>idInstance</label>
+          <input id="idInstance" />
+        </div>
+        <div class="col">
+          <label>ApiTokenInstance</label>
+          <input id="apiTokenInstance" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Телефон</label>
+          <input id="phone" placeholder="79991234567" />
+        </div>
+        <div class="col">
+          <label>Тип чата</label>
+          <select id="chatType">
+            <option value="c.us">Личный</option>
+            <option value="g.us">Группа</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Сообщение</label>
+      <input id="message" placeholder="Тестовое сообщение" />
+
+      <label>Ссылка на файл</label>
+      <input id="fileUrl" placeholder="https://example.com/file.jpg" />
+
+      <div class="buttons">
+        <button onclick="getSettings()">getSettings</button>
+        <button onclick="getState()">getStateInstance</button>
+        <button onclick="getQr()">getQRCode</button>
+        <button onclick="sendMessage()">sendMessage</button>
+        <button onclick="sendFile()">sendFileByUrl</button>
+        <button class="secondary" onclick="clearOutput()">Очистить</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Ответ API</label>
+      <textarea id="output" readonly></textarea>
+      <img id="qr" />
+    </div>
+
+  </div>
+
+  <script>
+    function v(id){return document.getElementById(id).value.trim()}
+    function out(d){document.getElementById('output').value=typeof d==='string'?d:JSON.stringify(d,null,2)}
+    function clearOutput(){out('');document.getElementById('qr').src=''}
+    function url(base,id,token,method){return base.replace(/\/$/,'')+`/waInstance${id}/${method}/${token}`}
+
+    async function getJson(u,o){try{const r=await fetch(u,o);const t=await r.text();try{return JSON.parse(t)}catch{return{status:r.status,body:t}}}catch(e){return{error:e.toString()}}}
+
+    async function getSettings(){
+      const u=url(v('apiUrl'),v('idInstance'),v('apiTokenInstance'),'getSettings')
+      out(await getJson(u))
+    }
+
+    async function getState(){
+      const u=url(v('apiUrl'),v('idInstance'),v('apiTokenInstance'),'getStateInstance')
+      const r=await getJson(u)
+      out(r)
+      return r
+    }
+
+    async function getQr(){
+      const u=url(v('apiUrl'),v('idInstance'),v('apiTokenInstance'),'qr')
+      const r=await getJson(u)
+      out(r)
+      if(r&&r.type==='qrCode'&&r.message){document.getElementById('qr').src='data:image/png;base64,'+r.message}
+    }
+
+    async function sendMessage(){
+      const state=await getState()
+      const s=state&&(state.stateInstance||state.state||state.status)
+      if(s&&s!=='authorized'){out({error:'Инстанс не авторизован',status:s});return}
+      const u=url(v('apiUrl'),v('idInstance'),v('apiTokenInstance'),'sendMessage')
+      const body={chatId:v('phone')+'@'+document.getElementById('chatType').value,message:v('message')}
+      out(await getJson(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}))
+    }
+
+    async function sendFile(){
+      const state=await getState()
+      const s=state&&(state.stateInstance||state.state||state.status)
+      if(s&&s!=='authorized'){out({error:'Инстанс не авторизован',status:s});return}
+      const base=v('mediaUrl')||v('apiUrl')
+      const u=url(base,v('idInstance'),v('apiTokenInstance'),'sendFileByUrl')
+      const f=v('fileUrl')
+      const body={chatId:v('phone')+'@'+document.getElementById('chatType').value,urlFile:f,fileName:f.split('/').pop()||'file'}
+      out(await getJson(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}))
+    }
+  </script>
+</body>
+</html>
